@@ -32,18 +32,19 @@ def _run(cmd: list[str], cwd: Path | None = None, extra_env: dict | None = None)
 
 def _generate_topics_with_gemini(count: int, api_key: str) -> list[dict]:
     client = genai.Client(api_key=api_key)
-    prompt = f"""Generate {count} globally viral, original 30-second YouTube Shorts story/explainer concepts.
-Alternate between two styles:
-- "night-file": eerie unsolved mysteries, sci-fi "what if", space/ocean anomalies (voice: am_onyx, music: tension)
-- "inside-out": fascinating human body/science "what happens if..." facts (voice: am_michael, music: bed)
+    prompt = f"""Generate {count} globally viral, original 30-second YouTube Shorts concepts mixing:
+1. Mind-blowing science facts & universal truths (physics, space, human body, technology, everyday phenomena — e.g. "How noise cancellation actually works", "Why time slows near a black hole") -> use style "inside-out" (voice: am_michael, music: bed)
+2. Gripping mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> use style "night-file" (voice: am_onyx, music: tension)
+
+Alternate styles evenly across the {count} videos so the channel has both facts/universal truths and stories.
 
 Return ONLY valid JSON array of {count} objects:
 [
   {{
     "slug": "short-kebab-slug",
-    "style": "night-file",
+    "style": "inside-out",
     "title": "Catchy 5-8 word title",
-    "hashtags": ["#shorts", "#mystery", "#story"],
+    "hashtags": ["#shorts", "#facts", "#science"],
     "lines": [
       {{"text": "Spoken sentence part one,", "caps": "SPOKEN *PART | ONE"}},
       {{"text": "spoken sentence part two.", "caps": "PART *TWO"}}
