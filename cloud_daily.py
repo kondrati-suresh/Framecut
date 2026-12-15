@@ -10,7 +10,6 @@ import subprocess
 from pathlib import Path
 
 import requests
-from google import genai
 
 ROOT_DIR = Path(__file__).resolve().parent
 SKILL_DIR = ROOT_DIR / "faceless-shorts"
@@ -27,7 +26,6 @@ def _run(cmd: list[str], cwd: Path | None = None, extra_env: dict | None = None)
 
 
 def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = "") -> list[dict]:
-    client = genai.Client(api_key=api_key)
     idea_instruction = (
         f'The owner specifically requested this topic for video #1: "{custom_idea}". '
         if custom_idea
@@ -55,8 +53,15 @@ Return ONLY valid JSON array of {count} objects:
 ]
 Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, and 1-3 word caps with one *highlighted word per chunk.
 """
-    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-    raw = (resp.text or "[]").strip()
+    r = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}",
+        json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+        timeout=60,
+    )
+    data = r.json()
+    if not r.ok:
+        raise RuntimeError(f"Gemini API error ({r.status_code}): {data}")
+    raw = (data["candidates"][0]["content"]["parts"][0]["text"] or "[]").strip()
     fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", raw, re.DOTALL)
     if fence:
         raw = fence.group(1)
@@ -223,6 +228,14 @@ export function buildShots(E) {{
 """
 
 
+def _send_telegram_text(token: str, chat_id: str, text: str) -> None:
+    requests.post(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        json={"chat_id": chat_id, "text": text[:4000]},
+        timeout=30,
+    )
+
+
 def _send_telegram_video(token: str, chat_id: str, video_path: Path, caption: str) -> None:
     with video_path.open("rb") as f:
         r = requests.post(
@@ -293,4 +306,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        tok = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        cid = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+        if tok and cid:
+            _send_telegram_text(tok, cid, f"WOW3D cloud render error:\n{exc}")
+        raise
