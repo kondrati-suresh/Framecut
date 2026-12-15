@@ -1,0 +1,61 @@
+name: Daily Faceless Shorts Generator
+
+on:
+  schedule:
+    # Runs daily at 02:30 UTC (08:00 AM IST)
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  generate-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg & Google Chrome
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg wget
+          wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get install -y ./google-chrome-stable_current_amd64.deb || sudo apt-get -f install -y
+          rm -f google-chrome-stable_current_amd64.deb
+
+      - name: Cache faceless-shorts models & venv
+        uses: actions/cache@v4
+        with:
+          path: ~/.faceless-shorts
+          key: faceless-shorts-v1-${{ runner.os }}
+
+      - name: Run faceless-shorts setup
+        run: |
+          chmod +x faceless-shorts/scripts/*.sh
+          bash faceless-shorts/scripts/setup.sh
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate 4 trending Shorts, stage on YouTube, and send to Telegram
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SOFTWARE_GL: "1"
+        run: python cloud_daily.py --count 4

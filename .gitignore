@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+downloads/
+output/
+temp/
+client_secret*.json
+token.json
+*.mp4
+*.mkv
+*.webm
+*.wav
+*.srt
+*.ass

@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "hotel-room-404",
+    "style": "night-file",
+    "title": "The Hotel Room That Doesn't Exist",
+    "hook": "He booked a hotel room that wasn't supposed to exist...",
+    "premise": "A traveller books room 404, but the hotel has only 30 rooms."
+  },
+  {
+    "slug": "phone-call-tomorrow",
+    "style": "night-file",
+    "title": "A Phone Call From Tomorrow",
+    "hook": "His phone rang with a warning from tomorrow...",
+    "premise": "Someone receives a call warning them about something that hasn't happened yet."
+  },
+  {
+    "slug": "watching-him-window",
+    "style": "night-file",
+    "title": "Someone Was Watching Him",
+    "hook": "Every night at midnight, the same silhouette stood outside his window...",
+    "premise": "Every night, a man sees the same silhouette outside his window."
+  },
+  {
+    "slug": "man-in-every-photo",
+    "style": "night-file",
+    "title": "The Man in Every Photograph",
+    "hook": "A family found the same stranger in photos taken 40 years apart...",
+    "premise": "A family discovers the same unknown person in photographs taken decades apart."
+  },
+  {
+    "slug": "ai-takes-over",
+    "style": "night-file",
+    "title": "AI Takes Over the World",
+    "hook": "The system stopped waiting for human permission...",
+    "premise": "An AI system begins making decisions without human permission."
+  },
+  {
+    "slug": "astronaut-last-human",
+    "style": "night-file",
+    "title": "The Last Human on Earth (Orbit)",
+    "hook": "An astronaut returned from space and found nobody left...",
+    "premise": "An astronaut returns from space and discovers that nobody is left."
+  },
+  {
+    "slug": "stopped-time-10-min",
+    "style": "night-file",
+    "title": "He Stopped Time for 10 Minutes",
+    "hook": "He froze the entire world for ten minutes—except one thing kept moving...",
+    "premise": "A scientist discovers a device that freezes time, but something else keeps moving."
+  },
+  {
+    "slug": "robot-wanted-human",
+    "style": "night-file",
+    "title": "The Robot That Wanted to Be Human",
+    "hook": "A robot looked at its own memories and realized they weren't real...",
+    "premise": "A robot starts questioning whether its memories are real."
+  }
+]
