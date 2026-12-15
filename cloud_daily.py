@@ -60,6 +60,166 @@ Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, 
     return json.loads(raw)[:count]
 
 
+def _extract_keywords(lines: list[dict]) -> list[str]:
+    keywords: list[str] = []
+    for line in lines:
+        m = re.search(r"\*([A-Za-z0-9'-]+)", line.get("caps", ""))
+        word = m.group(1).upper() if m else line.get("text", "FACT").split()[0].upper()
+        keywords.append(word[:12])
+    return keywords
+
+
+def _build_dynamic_inside_out_shots(keywords: list[str]) -> str:
+    kw_json = json.dumps(keywords)
+    return f"""import {{ ctx, C, clamp, eob, bigText }} from './core/lib.js';
+import {{ L }} from './core/timing.js';
+import * as K from './core/kit.js';
+
+const KEYWORDS = {kw_json};
+
+export function buildShots() {{
+  const S = [], CUES = [];
+  const add = (o) => (S.push(o), o);
+  const cue = (t, type, o = {{}}) => CUES.push({{ t: +t.toFixed(3), type, ...o }});
+  const cut = (i) => (i === 0 ? 0 : L(i) - 0.08);
+
+  KEYWORDS.forEach((kw, i) => {{
+    const st = cut(i);
+    const isXray = i % 2 === 1;
+    const isLast = i === KEYWORDS.length - 1;
+    add({{
+      id: `S${{String(i + 1).padStart(2, '0')}}`,
+      at: st,
+      cam: [540, isXray ? 1020 : 820],
+      zoom: isXray ? 0.22 : 0,
+      note: `dynamic shot ${{i + 1}}: ${{kw}}`,
+      draw(lt, d, t) {{
+        if (isXray) {{
+          K.xray(t);
+          K.man({{ x: 540, y: 1120, s: 1.5, xray: true, eyes: 'wide', mouth: 'o', brow: 1, pulse: Math.abs(Math.sin(lt * 5)) * 0.7 }});
+          bigText(kw, 540, 480, 92, C.yellow, -0.06, eob(clamp(lt / 0.25)));
+        }} else {{
+          K.room();
+          K.man({{
+            x: 540,
+            y: 1180,
+            s: 1.6,
+            eyes: isLast ? 'n' : 'wide',
+            mouth: isLast ? 'smile' : 'o',
+            arm: isLast ? K.ARM.wave : K.ARM.down,
+            finger: isLast ? 0 : Math.sin(lt * 8) * 0.25,
+          }});
+          bigText(kw, 540, 500, 92, i === 0 ? C.red : C.ink, 0.06, eob(clamp(lt / 0.25)));
+        }}
+      }},
+    }});
+    if (i > 0) cue(st, 'whoosh');
+    cue(st + 0.2, 'pop', {{ gain: 0.5 }});
+  }});
+
+  return {{ shots: S, cues: CUES }};
+}}
+"""
+
+
+def _build_dynamic_night_file_shots(title: str, keywords: list[str]) -> str:
+    kw_json = json.dumps(keywords)
+    safe_title = json.dumps(title[:22].upper())
+    return f"""import * as THREE from 'three';
+import {{ ctx, setCtx, clamp, lerp, seg, eio, eob }} from './core/lib.js';
+import {{ L }} from './core/timing.js';
+import {{ camera }} from './core/engine.js';
+import {{ Human }} from './core/human.js';
+import * as SETS from './core/sets3d.js';
+import * as K from './core/kit.js';
+
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z), lerpV = (a, b, k) => a.clone().lerp(b, k);
+const NIGHT = {{ exposure: 1.25, bloom: 0.85, bloomThreshold: 0.55, vignette: 0.6, grain: 0.05, warm: 0 }};
+const KEYWORDS = {kw_json};
+const CASE_TITLE = {safe_title};
+
+export function buildShots(E) {{
+  const S = [], CUES = [];
+  const add = (o) => (S.push(o), o);
+  const cue = (t, type, o = {{}}) => CUES.push({{ t: +t.toFixed(3), type, ...o }});
+  const cut = (i) => (i === 0 ? 0 : L(i) - 0.1);
+  const cam = camera(36);
+
+  const HN = SETS.houseNight();
+  const CR = SETS.corridor();
+  const CW = SETS.caseWall([0, 1, 2].map((k) => {{
+    const c = document.createElement('canvas'); c.width = 360; c.height = 420;
+    const g = c.getContext('2d'), prev = ctx; setCtx(g);
+    g.fillStyle = '#D8CFBA'; g.fillRect(0, 0, 360, 420);
+    g.save(); g.translate(180, 210); g.scale(1.5, 1.5);
+    K.polaroid(0, 0, 1, 0, ['glow', 'house', 'dark'][k]);
+    g.restore(); setCtx(prev); return c;
+  }}));
+
+  const subject = new Human({{ face: false }});
+  subject.setAllMaterial(SETS.subjectMat());
+  HN.scene.add(subject.group);
+
+  const walker = new Human({{ face: false }});
+  walker.setAllMaterial(SETS.subjectMat());
+  CR.scene.add(walker.group);
+
+  const render = (scene, focusP, extra = {{}}) => {{
+    const fov = extra.fov || 36;
+    if (cam.fov !== fov) {{ cam.fov = fov; cam.updateProjectionMatrix(); }}
+    E.render(scene, cam, {{ ...NIGHT, focus: cam.position.distanceTo(focusP), aperture: 0.0012, ...extra }});
+  }};
+
+  KEYWORDS.forEach((kw, i) => {{
+    const st = cut(i);
+    const isLast = i === KEYWORDS.length - 1;
+    const mode = isLast ? 3 : i % 3;
+    add({{
+      id: `S${{String(i + 1).padStart(2, '0')}}`,
+      at: st,
+      note: `night-file shot ${{i + 1}}: ${{kw}}`,
+      draw(lt, d, t, blit) {{
+        if (mode === 0) {{
+          subject.group.visible = true;
+          subject.group.position.set(0, 0, -2.3);
+          subject.pose({{ spine: [-3, 0, 0], shL: [10, 0, 4], shR: [10, 0, -4], elL: 16, elR: 16 }});
+          cam.position.copy(lerpV(V3(0.35, 1.55, 1.8), V3(0.15, 1.48, 0.6), eio(lt / d)));
+          cam.lookAt(0, 1.15, -2.3);
+          render(HN.scene, V3(0, 1.15, -2.3), {{ fov: 50 }});
+          blit();
+          K.dateStamp(kw, CASE_TITLE, clamp(lt / 1.2), 80, 300);
+        }} else if (mode === 1) {{
+          walker.group.visible = true;
+          walker.group.rotation.y = Math.PI;
+          walker.group.position.set(0, 0, lerp(-1.5, -4.5, lt / d));
+          walker.walk(lt * 4.5, 0.7);
+          cam.position.copy(lerpV(V3(0.2, 1.55, 1.0), V3(0.1, 1.5, -0.7), eio(lt / d)));
+          cam.lookAt(0, 1.15, -4.5);
+          render(CR.scene, walker.group.position.clone().add(V3(0, 1.2, 0)), {{ fov: 56 }});
+          blit();
+        }} else if (mode === 2) {{
+          cam.position.copy(lerpV(V3(0.35, 0.25, 9.0), V3(0.15, 0.2, 7.2), eio(lt / d)));
+          cam.lookAt(0, 0.2, 0);
+          render(CW.scene, V3(0, 0.2, 0), {{ bloom: 0.4 }});
+          blit();
+          K.dateStamp(kw, 'CLASSIFIED FILE', clamp(lt / 1.2), 80, 300);
+        }} else {{
+          cam.position.set(0.1, 0.1, 6.5); cam.lookAt(0, 0.1, 0);
+          render(CW.scene, V3(0, 0, 0), {{ bloom: 0.4, aperture: 0.01, maxblur: 0.014, exposure: 0.9 }});
+          blit();
+          K.caseFile(540, lerp(1500, 860, eob(seg(lt, 0, 0.45))), 1.3, CASE_TITLE, seg(lt, 0.7, 1.0), -0.04);
+        }}
+      }},
+    }});
+    if (i > 0) cue(st, 'whoosh', {{ gain: 0.5 }});
+    cue(st + 0.3, isLast ? 'slam' : 'tock', {{ gain: 0.45 }});
+  }});
+
+  return {{ shots: S, cues: CUES }};
+}}
+"""
+
+
 def _get_youtube_service():
     client_id = os.environ["YT_CLIENT_ID"].strip()
     client_secret = os.environ["YT_CLIENT_SECRET"].strip()
@@ -159,6 +319,14 @@ def main() -> None:
         script_data["title"] = topic["title"]
         script_data["lines"] = topic["lines"]
         script_path.write_text(json.dumps(script_data, indent=2), encoding="utf-8")
+
+        keywords = _extract_keywords(topic["lines"])
+        shots_code = (
+            _build_dynamic_night_file_shots(topic["title"], keywords)
+            if style == "night-file"
+            else _build_dynamic_inside_out_shots(keywords)
+        )
+        (proj_dir / "src" / "shots.js").write_text(shots_code, encoding="utf-8")
 
         _run([str(SKILL_DIR / "scripts" / "py"), str(SKILL_DIR / "scripts" / "voice.py"), str(proj_dir)], cwd=ROOT_DIR)
         _run([str(SKILL_DIR / "scripts" / "py"), str(SKILL_DIR / "scripts" / "words.py"), str(proj_dir)], cwd=ROOT_DIR)
