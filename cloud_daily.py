@@ -32,19 +32,19 @@ def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = ""
         else ""
     )
     prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second YouTube Shorts concepts for the WOW3D channel mixing:
-1. Mind-blowing science facts & universal truths (physics, space, human body, technology, everyday phenomena) -> style "inside-out"
-2. Gripping mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> style "night-file"
+1. Mind-blowing Zack D. Films-style 3D science & human-body "What happens if..." explainers -> style "deep-dive"
+2. Gripping 3D mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> style "night-file"
 
-Alternate styles evenly across the {count} videos.
+Alternate styles evenly across the {count} videos (start with "deep-dive" for video #1 unless the custom idea is clearly a mystery story).
 
 Return ONLY valid JSON array of {count} objects:
 [
   {{
     "slug": "short-kebab-slug",
-    "style": "inside-out",
+    "style": "deep-dive",
     "title": "Catchy 5-8 word title",
     "description": "1-2 engaging sentences + hashtags for YouTube Shorts",
-    "hashtags": ["#shorts", "#facts", "#wow3d"],
+    "hashtags": ["#shorts", "#3d", "#wow3d"],
     "lines": [
       {{"text": "Spoken sentence part one,", "caps": "SPOKEN *PART | ONE"}},
       {{"text": "spoken sentence part two.", "caps": "PART *TWO"}}
@@ -75,6 +75,97 @@ def _extract_keywords(lines: list[dict]) -> list[str]:
         word = m.group(1).upper() if m else line.get("text", "FACT").split()[0].upper()
         keywords.append(word[:12])
     return keywords
+
+
+def _build_dynamic_deep_dive_shots(keywords: list[str]) -> str:
+    kw_json = json.dumps(keywords)
+    return f"""import * as THREE from 'three';
+import {{ clamp, lerp, seg, eo, eio, eob }} from './core/lib.js';
+import {{ L }} from './core/timing.js';
+import {{ camera }} from './core/engine.js';
+import {{ Human }} from './core/human.js';
+import * as SETS from './core/sets.js';
+import {{ pill, warning }} from './core/look2d.js';
+
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const lerpV = (a, b, k) => a.clone().lerp(b, k);
+const KEYWORDS = {kw_json};
+
+export function buildShots(E) {{
+  const S = [], CUES = [];
+  const add = (o) => (S.push(o), o);
+  const cue = (t, type, o = {{}}) => CUES.push({{ t: +t.toFixed(3), type, ...o }});
+  const cut = (i) => (i === 0 ? 0 : L(i) - 0.08);
+  const cam = camera(30);
+
+  const KLOOK = {{ aperture: 0.003, maxblur: 0.01, bloom: 0.2 }};
+  const XLOOK = {{ aperture: 0.0015, bloom: 0.55, bloomThreshold: 0.4, vignette: 0.45 }};
+  const VLOOK = {{ aperture: 0.005, maxblur: 0.012, bloom: 0.6, bloomThreshold: 0.5, focus: 3.2 }};
+
+  const K = SETS.kitchen(E);
+  const hero = new Human({{}});
+  hero.group.position.set(0.1, 0, -0.6);
+  K.scene.add(hero.group);
+
+  const X = SETS.xrayStage(E);
+  const xh = new Human({{}});
+  const xmat = SETS.xrayMaterial();
+  xh.setBodyMaterial(xmat);
+  const I = SETS.insides();
+  xh.spine.add(I.group);
+  X.scene.add(xh.group);
+
+  const VS = SETS.vessel(E);
+  const CYAN = new THREE.Color('#4FD1E8');
+  const RED = new THREE.Color('#FF3B3B');
+  const FACE = V3(0.1, 1.68, -0.6);
+
+  KEYWORDS.forEach((kw, i) => {{
+    const st = cut(i);
+    const isLast = i === KEYWORDS.length - 1;
+    // Cycle: Real world (kitchen) -> Cyan X-ray -> Inside blood vessel -> back to Real world
+    const mode = isLast ? 0 : i % 3;
+    add({{
+      id: `S${{String(i + 1).padStart(2, '0')}}`,
+      at: st,
+      note: `deep-dive 3D shot ${{i + 1}}: ${{kw}}`,
+      draw(lt, d, t, blit) {{
+        if (mode === 0) {{
+          const k = eo(seg(lt, 0.05, 0.8));
+          hero.pose({{ head: [-4 * k, 4 * Math.sin(lt * 2), 0], lid: isLast ? 0 : -0.25 }});
+          cam.position.copy(lerpV(V3(0.45, 1.68, 0.55), V3(0.28, 1.66, 0.16), eio(lt / d)));
+          cam.lookAt(FACE);
+          E.render(K.scene, cam, {{ ...KLOOK, focus: cam.position.distanceTo(FACE) }});
+          blit();
+          pill(kw, 540, 1220, eob(seg(lt, 0.1, 0.35)), '#FFD43B', 'rgba(12,14,20,0.82)', 68);
+        }} else if (mode === 1) {{
+          const danger = i >= KEYWORDS.length - 2;
+          xmat.uniforms.uCol.value.copy(danger ? RED : CYAN);
+          I.heart.scale.setScalar(1 + 0.14 * Math.abs(Math.sin(lt * 6)));
+          cam.position.copy(lerpV(V3(0.55, 1.5, 1.65), V3(0.25, 1.4, 1.05), eio(lt / d)));
+          cam.lookAt(0, 1.33, 0);
+          E.render(X.scene, cam, {{ ...XLOOK, focus: cam.position.distanceTo(V3(0, 1.33, 0)) }});
+          blit();
+          pill(kw, 540, 520, eob(seg(lt, 0.1, 0.35)), danger ? '#FF4D4D' : '#4FD1E8', 'rgba(12,14,20,0.82)', 64);
+          if (danger) warning(540, 360, eob(seg(lt, 0.25, 0.5)));
+        }} else {{
+          const camZ = lerp(0, -12, lt / d);
+          VS.update(t, camZ, 0.5, 0.2);
+          cam.position.set(0.1 * Math.sin(lt * 2), 0.08 * Math.cos(lt * 2), camZ);
+          cam.lookAt(0, 0, camZ - 3.5);
+          E.render(VS.scene, cam, VLOOK);
+          blit();
+          pill(kw, 540, 520, eob(seg(lt, 0.1, 0.35)), '#FFD43B', 'rgba(12,14,20,0.82)', 64);
+        }}
+      }},
+    }});
+    if (i > 0) cue(st, 'whoosh');
+    cue(st + 0.15, mode === 1 ? 'pulse' : 'pop', {{ gain: 0.55 }});
+  }});
+
+  return {{ shots: S, cues: CUES }};
+}}
+"""
 
 
 def _build_dynamic_inside_out_shots(keywords: list[str]) -> str:
@@ -265,7 +356,7 @@ def main() -> None:
 
     for idx, topic in enumerate(topics, start=1):
         slug = re.sub(r"[^a-z0-9-]+", "-", topic["slug"].lower()).strip("-")
-        style = topic["style"] if topic["style"] in {"inside-out", "night-file"} else "inside-out"
+        style = topic["style"] if topic["style"] in {"deep-dive", "inside-out", "night-file"} else "deep-dive"
         proj_dir = HOME_PROJECTS / slug
 
         _run(["bash", str(SKILL_DIR / "scripts" / "new_video.sh"), style, slug], cwd=ROOT_DIR)
@@ -277,11 +368,12 @@ def main() -> None:
         script_path.write_text(json.dumps(script_data, indent=2), encoding="utf-8")
 
         keywords = _extract_keywords(topic["lines"])
-        shots_code = (
-            _build_dynamic_night_file_shots(topic["title"], keywords)
-            if style == "night-file"
-            else _build_dynamic_inside_out_shots(keywords)
-        )
+        if style == "deep-dive":
+            shots_code = _build_dynamic_deep_dive_shots(keywords)
+        elif style == "night-file":
+            shots_code = _build_dynamic_night_file_shots(topic["title"], keywords)
+        else:
+            shots_code = _build_dynamic_inside_out_shots(keywords)
         (proj_dir / "src" / "shots.js").write_text(shots_code, encoding="utf-8")
 
         _run([str(SKILL_DIR / "scripts" / "py"), str(SKILL_DIR / "scripts" / "voice.py"), str(proj_dir)], cwd=ROOT_DIR)
@@ -290,7 +382,7 @@ def main() -> None:
         _run(["node", "tools/capture.mjs", "cues"], cwd=proj_dir)
         _run([str(SKILL_DIR / "scripts" / "py"), "tools/mix.py", "."], cwd=proj_dir)
 
-        render_env = {"SOFTWARE_GL": "1", "QS": "&res=0.6&aa=0&shadow=1024", "FPS": "24"} if style == "night-file" else {}
+        render_env = {"SOFTWARE_GL": "1", "QS": "&res=0.6&aa=0&shadow=1024", "FPS": "24"} if style in {"deep-dive", "night-file"} else {}
         out_mp4 = proj_dir / "renders" / f"{slug}.mp4"
         _run(["node", "tools/capture.mjs", "video", f"renders/{slug}.mp4"], cwd=proj_dir, extra_env=render_env)
 
