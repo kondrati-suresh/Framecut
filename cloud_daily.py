@@ -25,6 +25,52 @@ def _run(cmd: list[str], cwd: Path | None = None, extra_env: dict | None = None)
         raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
 
 
+_FALLBACK_TOPICS = [
+    {
+        "slug": "what-happens-swallow-gum-3d",
+        "style": "deep-dive",
+        "title": "What Happens If You Swallow Gum?",
+        "description": "Does swallowed gum really stay in your stomach for 7 years? #Shorts #3D #Science #WOW3D",
+        "hashtags": ["#shorts", "#3d", "#science", "#wow3d"],
+        "lines": [
+            {"text": "What happens if you swallow your gum?", "caps": "SWALLOW *GUM?"},
+            {"text": "It slides down your throat into strong stomach acid.", "caps": "STRONG *ACID"},
+            {"text": "The sugar dissolves fast, but the rubber base stays intact.", "caps": "RUBBER *BASE"},
+            {"text": "No, it does not stay there for seven years.", "caps": "TOTAL *MYTH"},
+            {"text": "Your gut simply pushes it out in a few days.", "caps": "PUSHED *OUT"},
+        ],
+    },
+    {
+        "slug": "why-ears-pop-on-planes",
+        "style": "deep-dive",
+        "title": "Why Your Ears Pop On Planes",
+        "description": "The real 3D reason your ears pop during takeoff and landing. #Shorts #3D #Science #WOW3D",
+        "hashtags": ["#shorts", "#3d", "#science", "#wow3d"],
+        "lines": [
+            {"text": "Why do your ears pop when a plane climbs?", "caps": "EARS *POP?"},
+            {"text": "As altitude rises, cabin air pressure drops fast.", "caps": "PRESSURE *DROPS"},
+            {"text": "Air trapped behind your eardrum pushes outward.", "caps": "EARDRUM *PUSH"},
+            {"text": "Swallowing opens a tiny tube to balance the pressure.", "caps": "TUBE *OPENS"},
+            {"text": "And that sudden pop is the pressure equalizing.", "caps": "EQUAL *PRESSURE"},
+        ],
+    },
+    {
+        "slug": "hotel-room-404-mystery",
+        "style": "night-file",
+        "title": "The Hotel Room That Doesn't Exist",
+        "description": "He booked room 404, but the hotel only had thirty rooms. #Shorts #Mystery #WOW3D",
+        "hashtags": ["#shorts", "#mystery", "#story", "#wow3d"],
+        "lines": [
+            {"text": "He booked room four oh four at a quiet hotel.", "caps": "ROOM *404"},
+            {"text": "At check-in, the clerk stared at his keycard in silence.", "caps": "SILENT *CLERK"},
+            {"text": "This building only has thirty rooms, she whispered.", "caps": "THIRTY *ROOMS"},
+            {"text": "Yet the elevator still had a fourth-floor button.", "caps": "FOURTH *FLOOR"},
+            {"text": "When the doors opened, nobody ever saw him again.", "caps": "NEVER *SEEN"},
+        ],
+    },
+]
+
+
 def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = "") -> list[dict]:
     idea_instruction = (
         f'The owner specifically requested this topic for video #1: "{custom_idea}". '
@@ -60,7 +106,8 @@ Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, 
     )
     data = r.json()
     if not r.ok:
-        raise RuntimeError(f"Gemini API error ({r.status_code}): {data}")
+        print(f"Gemini API warning ({r.status_code}), using built-in fallback topic: {data}")
+        return _FALLBACK_TOPICS[:count]
     raw = (data["candidates"][0]["content"]["parts"][0]["text"] or "[]").strip()
     fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", raw, re.DOTALL)
     if fence:
