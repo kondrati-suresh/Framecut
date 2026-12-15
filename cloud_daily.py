@@ -429,7 +429,7 @@ def main() -> None:
         _run(["node", "tools/capture.mjs", "cues"], cwd=proj_dir)
         _run([str(SKILL_DIR / "scripts" / "py"), "tools/mix.py", "."], cwd=proj_dir)
 
-        render_env = {"SOFTWARE_GL": "1", "QS": "&res=0.6&aa=0&shadow=1024", "FPS": "24"} if style in {"deep-dive", "night-file"} else {}
+        render_env = {"SOFTWARE_GL": "1", "QS": "&res=0.5&aa=0&shadow=512", "FPS": "15"} if style in {"deep-dive", "night-file"} else {}
         out_mp4 = proj_dir / "renders" / f"{slug}.mp4"
         _run(["node", "tools/capture.mjs", "video", f"renders/{slug}.mp4"], cwd=proj_dir, extra_env=render_env)
 
