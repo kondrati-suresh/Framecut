@@ -2,12 +2,21 @@ name: Daily Faceless Shorts Generator
 
 on:
   schedule:
-    # Runs daily at 02:30 UTC (08:00 AM IST)
-    - cron: "30 2 * * *"
+    # Runs every 6 hours (4 batches/day -> up to 12 Shorts/day if count=3)
+    - cron: "0 */6 * * *"
   workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of Shorts to generate"
+        required: false
+        default: "4"
+      idea:
+        description: "Optional custom topic idea"
+        required: false
+        default: ""
 
 jobs:
-  generate-and-stage:
+  generate-and-send:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -49,13 +58,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Generate 4 trending Shorts, stage on YouTube, and send to Telegram
+      - name: Generate Shorts and send to Telegram for manual WOW3D upload
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           SOFTWARE_GL: "1"
-        run: python cloud_daily.py --count 4
+        run: |
+          python cloud_daily.py --count "${{ github.event.inputs.count || '3' }}" --idea "${{ github.event.inputs.idea || '' }}"

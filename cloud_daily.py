@@ -1,4 +1,4 @@
-"""Cloud daily generator: creates 4 trending Shorts, uploads as Private, and sends to Telegram."""
+"""Cloud generator: creates trending Shorts (facts, truths, stories) and sends MP4s to Telegram."""
 
 from __future__ import annotations
 
@@ -11,10 +11,6 @@ from pathlib import Path
 
 import requests
 from google import genai
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
 
 ROOT_DIR = Path(__file__).resolve().parent
 SKILL_DIR = ROOT_DIR / "faceless-shorts"
@@ -30,13 +26,18 @@ def _run(cmd: list[str], cwd: Path | None = None, extra_env: dict | None = None)
         raise RuntimeError(f"Command failed ({proc.returncode}): {' '.join(cmd)}")
 
 
-def _generate_topics_with_gemini(count: int, api_key: str) -> list[dict]:
+def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = "") -> list[dict]:
     client = genai.Client(api_key=api_key)
-    prompt = f"""Generate {count} globally viral, original 30-second YouTube Shorts concepts mixing:
-1. Mind-blowing science facts & universal truths (physics, space, human body, technology, everyday phenomena — e.g. "How noise cancellation actually works", "Why time slows near a black hole") -> use style "inside-out" (voice: am_michael, music: bed)
-2. Gripping mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> use style "night-file" (voice: am_onyx, music: tension)
+    idea_instruction = (
+        f'The owner specifically requested this topic for video #1: "{custom_idea}". '
+        if custom_idea
+        else ""
+    )
+    prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second YouTube Shorts concepts for the WOW3D channel mixing:
+1. Mind-blowing science facts & universal truths (physics, space, human body, technology, everyday phenomena) -> style "inside-out"
+2. Gripping mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> style "night-file"
 
-Alternate styles evenly across the {count} videos so the channel has both facts/universal truths and stories.
+Alternate styles evenly across the {count} videos.
 
 Return ONLY valid JSON array of {count} objects:
 [
@@ -44,7 +45,8 @@ Return ONLY valid JSON array of {count} objects:
     "slug": "short-kebab-slug",
     "style": "inside-out",
     "title": "Catchy 5-8 word title",
-    "hashtags": ["#shorts", "#facts", "#science"],
+    "description": "1-2 engaging sentences + hashtags for YouTube Shorts",
+    "hashtags": ["#shorts", "#facts", "#wow3d"],
     "lines": [
       {{"text": "Spoken sentence part one,", "caps": "SPOKEN *PART | ONE"}},
       {{"text": "spoken sentence part two.", "caps": "PART *TWO"}}
@@ -221,47 +223,6 @@ export function buildShots(E) {{
 """
 
 
-def _get_youtube_service():
-    client_id = os.environ["YT_CLIENT_ID"].strip()
-    client_secret = os.environ["YT_CLIENT_SECRET"].strip()
-    refresh_token = os.environ["YT_REFRESH_TOKEN"].strip()
-
-    creds = Credentials(
-        token=None,
-        refresh_token=refresh_token,
-        token_uri="https://oauth2.googleapis.com/token",
-        client_id=client_id,
-        client_secret=client_secret,
-        scopes=[
-            "https://www.googleapis.com/auth/youtube.upload",
-            "https://www.googleapis.com/auth/youtube",
-        ],
-    )
-    creds.refresh(Request())
-    return build("youtube", "v3", credentials=creds)
-
-
-def _upload_private_short(youtube, video_path: Path, title: str, tags: list[str]) -> str:
-    clean_title = title.strip()
-    if "#shorts" not in clean_title.lower():
-        clean_title = f"{clean_title[:90]} #Shorts"
-    body = {
-        "snippet": {
-            "title": clean_title[:100],
-            "description": f"{clean_title}\n\n#Shorts",
-            "tags": [t.lstrip("#") for t in tags[:10]],
-            "categoryId": "24",
-        },
-        "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False},
-    }
-    media = MediaFileUpload(str(video_path), mimetype="video/mp4", chunksize=4 * 1024 * 1024, resumable=True)
-    req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
-    resp = None
-    while resp is None:
-        _status, resp = req.next_chunk()
-    return str(resp["id"])
-
-
 def _send_telegram_video(token: str, chat_id: str, video_path: Path, caption: str) -> None:
     with video_path.open("rb") as f:
         r = requests.post(
@@ -274,27 +235,10 @@ def _send_telegram_video(token: str, chat_id: str, video_path: Path, caption: st
         raise RuntimeError(f"Telegram sendVideo failed: {r.text}")
 
 
-def _send_telegram_post_button(token: str, chat_id: str, items: list[tuple[str, str]]) -> None:
-    ids = ",".join(vid for _title, vid in items)
-    lines = "\n".join(f"• {title}" for title, _vid in items)
-    r = requests.post(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        json={
-            "chat_id": chat_id,
-            "text": f"Today's {len(items)} Shorts are ready for review:\n\n{lines}\n\nTap Post Now to publish all {len(items)} publicly on YouTube!",
-            "reply_markup": {
-                "inline_keyboard": [[{"text": "Post Now", "callback_data": f"POST:{ids}"}]]
-            },
-        },
-        timeout=30,
-    )
-    if not r.ok:
-        raise RuntimeError(f"Telegram sendMessage failed: {r.text}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--count", type=int, default=4)
+    parser.add_argument("--idea", default="", help="Optional custom idea from owner.")
     args = parser.parse_args()
 
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -304,9 +248,7 @@ def main() -> None:
     if not gemini_key:
         raise RuntimeError("GEMINI_API_KEY secret is required for cloud topic generation.")
 
-    topics = _generate_topics_with_gemini(args.count, gemini_key)
-    youtube = _get_youtube_service()
-    staged: list[tuple[str, str]] = []
+    topics = _generate_topics_with_gemini(args.count, gemini_key, custom_idea=args.idea.strip())
 
     for idx, topic in enumerate(topics, start=1):
         slug = re.sub(r"[^a-z0-9-]+", "-", topic["slug"].lower()).strip("-")
@@ -339,12 +281,15 @@ def main() -> None:
         out_mp4 = proj_dir / "renders" / f"{slug}.mp4"
         _run(["node", "tools/capture.mjs", "video", f"renders/{slug}.mp4"], cwd=proj_dir, extra_env=render_env)
 
-        vid_id = _upload_private_short(youtube, out_mp4, topic["title"], topic.get("hashtags", ["shorts"]))
-        _send_telegram_video(tg_token, tg_chat, out_mp4, f"{idx}/{len(topics)}: {topic['title']}")
-        staged.append((topic["title"], vid_id))
+        tags_str = " ".join(topic.get("hashtags", ["#shorts", "#wow3d"]))
+        caption = (
+            f"🎬 WOW3D Short {idx}/{len(topics)}\n\n"
+            f"Title:\n{topic['title']} #Shorts\n\n"
+            f"Description:\n{topic.get('description', topic['title'])}\n{tags_str}"
+        )
+        _send_telegram_video(tg_token, tg_chat, out_mp4, caption)
 
-    _send_telegram_post_button(tg_token, tg_chat, staged)
-    print("Cloud daily batch complete:", staged)
+    print(f"Sent {len(topics)} finished Shorts to Telegram!")
 
 
 if __name__ == "__main__":
