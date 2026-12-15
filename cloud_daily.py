@@ -63,20 +63,18 @@ def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = ""
         if custom_idea
         else ""
     )
-    prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second YouTube Shorts concepts for the WOW3D channel mixing:
-1. Mind-blowing science & human-body "What happens if..." explainers -> style "inside-out" (fast 2D x-ray)
-2. Gripping mystery & sci-fi short stories -> style "inside-out" (or "night-file" only if explicitly requested)
-
-Use style "inside-out" so cloud renders finish in ~1 minute!
+    prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second 3D YouTube Shorts concepts for the WOW3D channel mixing:
+1. Technical 3D explainers (how everyday tech works: noise cancellation, GPS satellites, touchscreens, fiber optics, Wi-Fi, quantum encryption) -> style "deep-dive"
+2. Non-technical 3D human-body, universal-truth, & mystery stories (sleep, black holes, time perception, unsolved mysteries like "The hotel room that doesn't exist") -> alternate "deep-dive" and "night-file"
 
 Return ONLY valid JSON array of {count} objects:
 [
   {{
     "slug": "short-kebab-slug",
-    "style": "inside-out",
+    "style": "deep-dive",
     "title": "Catchy 5-8 word title",
     "description": "1-2 engaging sentences + hashtags for YouTube Shorts",
-    "hashtags": ["#shorts", "#science", "#wow3d"],
+    "hashtags": ["#shorts", "#3d", "#wow3d"],
     "lines": [
       {{"text": "Spoken sentence part one,", "caps": "SPOKEN *PART | ONE"}},
       {{"text": "spoken sentence part two.", "caps": "PART *TWO"}}
