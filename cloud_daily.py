@@ -27,11 +27,11 @@ def _run(cmd: list[str], cwd: Path | None = None, extra_env: dict | None = None)
 
 _FALLBACK_TOPICS = [
     {
-        "slug": "what-happens-swallow-gum-3d",
-        "style": "deep-dive",
+        "slug": "what-happens-swallow-gum-fast",
+        "style": "inside-out",
         "title": "What Happens If You Swallow Gum?",
-        "description": "Does swallowed gum really stay in your stomach for 7 years? #Shorts #3D #Science #WOW3D",
-        "hashtags": ["#shorts", "#3d", "#science", "#wow3d"],
+        "description": "Does swallowed gum really stay in your stomach for 7 years? #Shorts #Science #WOW3D",
+        "hashtags": ["#shorts", "#science", "#facts", "#wow3d"],
         "lines": [
             {"text": "What happens if you swallow your gum?", "caps": "SWALLOW *GUM?"},
             {"text": "It slides down your throat into strong stomach acid.", "caps": "STRONG *ACID"},
@@ -41,31 +41,17 @@ _FALLBACK_TOPICS = [
         ],
     },
     {
-        "slug": "why-ears-pop-on-planes",
-        "style": "deep-dive",
+        "slug": "why-ears-pop-on-planes-fast",
+        "style": "inside-out",
         "title": "Why Your Ears Pop On Planes",
-        "description": "The real 3D reason your ears pop during takeoff and landing. #Shorts #3D #Science #WOW3D",
-        "hashtags": ["#shorts", "#3d", "#science", "#wow3d"],
+        "description": "The real reason your ears pop during takeoff and landing. #Shorts #Science #WOW3D",
+        "hashtags": ["#shorts", "#science", "#facts", "#wow3d"],
         "lines": [
             {"text": "Why do your ears pop when a plane climbs?", "caps": "EARS *POP?"},
             {"text": "As altitude rises, cabin air pressure drops fast.", "caps": "PRESSURE *DROPS"},
             {"text": "Air trapped behind your eardrum pushes outward.", "caps": "EARDRUM *PUSH"},
             {"text": "Swallowing opens a tiny tube to balance the pressure.", "caps": "TUBE *OPENS"},
             {"text": "And that sudden pop is the pressure equalizing.", "caps": "EQUAL *PRESSURE"},
-        ],
-    },
-    {
-        "slug": "hotel-room-404-mystery",
-        "style": "night-file",
-        "title": "The Hotel Room That Doesn't Exist",
-        "description": "He booked room 404, but the hotel only had thirty rooms. #Shorts #Mystery #WOW3D",
-        "hashtags": ["#shorts", "#mystery", "#story", "#wow3d"],
-        "lines": [
-            {"text": "He booked room four oh four at a quiet hotel.", "caps": "ROOM *404"},
-            {"text": "At check-in, the clerk stared at his keycard in silence.", "caps": "SILENT *CLERK"},
-            {"text": "This building only has thirty rooms, she whispered.", "caps": "THIRTY *ROOMS"},
-            {"text": "Yet the elevator still had a fourth-floor button.", "caps": "FOURTH *FLOOR"},
-            {"text": "When the doors opened, nobody ever saw him again.", "caps": "NEVER *SEEN"},
         ],
     },
 ]
@@ -78,19 +64,19 @@ def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = ""
         else ""
     )
     prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second YouTube Shorts concepts for the WOW3D channel mixing:
-1. Mind-blowing Zack D. Films-style 3D science & human-body "What happens if..." explainers -> style "deep-dive"
-2. Gripping 3D mystery & sci-fi short stories (e.g. "The hotel room that doesn't exist", "A phone call from tomorrow", "The robot that wanted to be human") -> style "night-file"
+1. Mind-blowing science & human-body "What happens if..." explainers -> style "inside-out" (fast 2D x-ray)
+2. Gripping mystery & sci-fi short stories -> style "inside-out" (or "night-file" only if explicitly requested)
 
-Alternate styles evenly across the {count} videos (start with "deep-dive" for video #1 unless the custom idea is clearly a mystery story).
+Use style "inside-out" so cloud renders finish in ~1 minute!
 
 Return ONLY valid JSON array of {count} objects:
 [
   {{
     "slug": "short-kebab-slug",
-    "style": "deep-dive",
+    "style": "inside-out",
     "title": "Catchy 5-8 word title",
     "description": "1-2 engaging sentences + hashtags for YouTube Shorts",
-    "hashtags": ["#shorts", "#3d", "#wow3d"],
+    "hashtags": ["#shorts", "#science", "#wow3d"],
     "lines": [
       {{"text": "Spoken sentence part one,", "caps": "SPOKEN *PART | ONE"}},
       {{"text": "spoken sentence part two.", "caps": "PART *TWO"}}
