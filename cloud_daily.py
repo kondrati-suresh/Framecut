@@ -53,7 +53,7 @@ Return ONLY valid JSON array of {count} objects:
 ]
 Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, and 1-3 word caps with one *highlighted word per chunk.
 """
-    resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
     raw = (resp.text or "[]").strip()
     fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", raw, re.DOTALL)
     if fence:
