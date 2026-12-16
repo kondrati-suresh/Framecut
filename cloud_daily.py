@@ -63,16 +63,26 @@ def _generate_topics_with_gemini(count: int, api_key: str, custom_idea: str = ""
         if custom_idea
         else ""
     )
-    prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second 3D YouTube Shorts concepts for the WOW3D channel mixing:
-1. Technical 3D explainers (how everyday tech works: noise cancellation, GPS satellites, touchscreens, fiber optics, Wi-Fi, quantum encryption) -> style "deep-dive"
-2. Non-technical 3D human-body, universal-truth, & mystery stories (sleep, black holes, time perception, unsolved mysteries like "The hotel room that doesn't exist") -> alternate "deep-dive" and "night-file"
+    prompt = f"""{idea_instruction}Generate {count} globally viral, original 30-second 3D YouTube Shorts concepts for the WOW3D channel modeled directly on the pacing, hooks, and topics of @explainermonkee and @zackdfilms:
+
+1. Technical 3D Explainers (@explainermonkee style -> style "deep-dive"):
+   - Hardware, engineering, space, everyday tech mysteries (e.g. "What's Inside a $129 USB-C Cable?", "How Rockets Catch Boosters Mid-Air", "Why GPUs Beat CPUs at 3D", "How Noise Cancellation Kills Sound").
+2. Non-Technical 3D Science, Body, Nature & Gripping Stories (@zackdfilms style -> alternate "deep-dive" and "night-file"):
+   - Mind-blowing "What if..." & survival/nature/illusion explainers (e.g. "What If You Wrapped a Rope Around Earth?", "Why Quicksand Mud Flats Trap You", "How the Hollow Mask Illusion Tricks Your Brain", "The Hotel Room That Doesn't Exist").
+
+Rules for EVERY video:
+- Title: 5-8 punchy words + 1 fitting emoji (e.g. "What If You Wrapped Earth in Rope? 🤯").
+- Line 0 MUST be an instant 2-second hook question or shocking visual premise.
+- 6-7 crisp lines (~65-85 words total), conversational like explaining to a friend, with a surprising payoff at the end.
+- 1-3 word caps with ONE *highlighted word per chunk.
+- Completely original scripts (never copy existing creators' scripts).
 
 Return ONLY valid JSON array of {count} objects:
 [
   {{
     "slug": "short-kebab-slug",
     "style": "deep-dive",
-    "title": "Catchy 5-8 word title",
+    "title": "Catchy 5-8 word title 😮",
     "description": "1-2 engaging sentences + hashtags for YouTube Shorts",
     "hashtags": ["#shorts", "#3d", "#wow3d"],
     "lines": [
@@ -81,7 +91,6 @@ Return ONLY valid JSON array of {count} objects:
     ]
   }}
 ]
-Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, and 1-3 word caps with one *highlighted word per chunk.
 """
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}",
