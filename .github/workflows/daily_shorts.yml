@@ -1,66 +1,41 @@
-name: Daily Faceless Shorts Generator
+name: Daily WOW3D Ideas to Telegram
 
 on:
   schedule:
-    # Runs every 2 hours (12 Shorts/day delivered to Telegram)
-    - cron: "0 */2 * * *"
+    # Runs daily at 03:30 UTC (09:00 AM IST)
+    - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       count:
-        description: "Number of Shorts to generate"
+        description: "Number of ideas to send"
         required: false
-        default: "1"
+        default: "4"
       idea:
         description: "Optional custom topic idea"
         required: false
         default: ""
 
 jobs:
-  generate-and-send:
+  send-ideas:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install FFmpeg & Google Chrome
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg wget
-          wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-          sudo apt-get install -y ./google-chrome-stable_current_amd64.deb || sudo apt-get -f install -y
-          rm -f google-chrome-stable_current_amd64.deb
+      - name: Install requests
+        run: pip install requests python-dotenv
 
-      - name: Cache faceless-shorts models & venv
-        uses: actions/cache@v4
-        with:
-          path: ~/.faceless-shorts
-          key: faceless-shorts-v1-${{ runner.os }}
-
-      - name: Run faceless-shorts setup
-        run: |
-          chmod +x faceless-shorts/scripts/*.sh
-          bash faceless-shorts/scripts/setup.sh
-
-      - name: Install Python dependencies
-        run: pip install requests
-
-      - name: Generate Short(s) and send to Telegram
+      - name: Generate and send ideas to Telegram
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SOFTWARE_GL: "1"
         run: |
-          python cloud_daily.py --count "${{ github.event.inputs.count || '1' }}" --idea "${{ github.event.inputs.idea || '' }}"
+          python cloud_daily.py --count "${{ github.event.inputs.count || '4' }}" --idea "${{ github.event.inputs.idea || '' }}"
