@@ -94,7 +94,10 @@ Return ONLY valid JSON array of {count} objects:
 """
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}",
-        json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+        json={
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        },
         timeout=60,
     )
     data = r.json()
@@ -105,7 +108,13 @@ Return ONLY valid JSON array of {count} objects:
     fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", raw, re.DOTALL)
     if fence:
         raw = fence.group(1)
-    return json.loads(raw)[:count]
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list) and parsed:
+            return parsed[:count]
+    except json.JSONDecodeError as exc:
+        print(f"Gemini JSON parse warning ({exc}), using fallback topic.")
+    return _FALLBACK_TOPICS[:count]
 
 
 def _generate_custom_3d_shots_with_gemini(
