@@ -133,14 +133,14 @@ import * as SETS from './core/sets.js';
 import { label, pill, warning, blackout } from './core/look2d.js';
 
 Setup:
-- K = SETS.kitchen(E), hero = new Human({}), K.scene.add(hero.group) (hero at (0.1,0,-0.6))
-- X = SETS.xrayStage(E), xh = new Human({}), xmat = SETS.xrayMaterial(), xh.setBodyMaterial(xmat), I = SETS.insides(), xh.spine.add(I.group), X.scene.add(xh.group)
+- K = SETS.kitchen(E), hero = new Human({{}}), K.scene.add(hero.group) (hero at (0.1,0,-0.6))
+- X = SETS.xrayStage(E), xh = new Human({{}}), xmat = SETS.xrayMaterial(), xh.setBodyMaterial(xmat), I = SETS.insides(), xh.spine.add(I.group), X.scene.add(xh.group)
 - VS = SETS.vessel(E) (VS.update(t, camZ, co2, dark))
-- You can also add custom Three.js 3D meshes/lights/particles to K.scene or X.scene for the specific topic!
-- hero.pose({ spine:[x,y,z], head:[x,y,z], shL:[x,y,z], elL:deg, shR:[x,y,z], elR:deg, lid:num, look:[x,y] })
+- IMPORTANT FOR VISUAL QUALITY: Build custom 3D props & particles in Three.js (e.g. THREE.Mesh with BoxGeometry/CylinderGeometry/SphereGeometry/TorusGeometry + MeshStandardMaterial with emissive glow, rotating/moving with `lt` and `t`) inside K.scene, X.scene, or a dedicated THREE.Scene with directional + point lights for technical/space/hardware topics (@explainermonkee style) or human/nature topics (@zackdfilms style)!
+- hero.pose({{ spine:[x,y,z], head:[x,y,z], shL:[x,y,z], elL:deg, shR:[x,y,z], elR:deg, lid:num, look:[x,y] }})
 - I.lungs (array of 2), I.heart, I.stomach can be scaled/pulsed!
 - NEVER call Wd(...). Use ONLY cut(i) = (i===0 ? 0 : L(i)-0.08) for shot `at` times!
-- Every shot MUST move the camera (lerp position or orbit angle) and call E.render(scene, cam, look) then blit() before any 2D pill/label/warning!"""
+- Every shot MUST smoothly move the camera (orbit, push-in, or pan) and call E.render(scene, cam, look) then blit() before any 2D pill/label/warning!"""
     else:
         api_guide = """Available imports & helpers in night-file:
 import * as THREE from 'three';
@@ -513,7 +513,7 @@ def main() -> None:
         _run(["node", "tools/capture.mjs", "cues"], cwd=proj_dir)
         _run([str(SKILL_DIR / "scripts" / "py"), "tools/mix.py", "."], cwd=proj_dir)
 
-        render_env = {"SOFTWARE_GL": "1", "QS": "&res=0.5&aa=0&shadow=512", "FPS": "15"} if style in {"deep-dive", "night-file"} else {}
+        render_env = {"SOFTWARE_GL": "1", "FPS": "24"} if style in {"deep-dive", "night-file"} else {}
         out_mp4 = proj_dir / "renders" / f"{slug}.mp4"
         _run(["node", "tools/capture.mjs", "video", f"renders/{slug}.mp4"], cwd=proj_dir, extra_env=render_env)
 
