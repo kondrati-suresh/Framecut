@@ -99,6 +99,75 @@ Each video must have 6-8 lines (~70-90 words total), no copyrighted characters, 
     return json.loads(raw)[:count]
 
 
+def _generate_custom_3d_shots_with_gemini(
+    style: str, title: str, lines: list[dict], api_key: str
+) -> str | None:
+    """Ask Gemini to write a unique, topic-specific 3D shots.js for deep-dive or night-file."""
+    lines_desc = "\n".join(f"Line {i}: {l['text']}" for i, l in enumerate(lines))
+    if style == "deep-dive":
+        api_guide = """Available imports & helpers in deep-dive:
+import * as THREE from 'three';
+import { ctx, W, H, clamp, lerp, seg, eo, eio, eob } from './core/lib.js';
+import { L, T } from './core/timing.js';
+import { camera } from './core/engine.js';
+import { Human } from './core/human.js';
+import * as SETS from './core/sets.js';
+import { label, pill, warning, blackout } from './core/look2d.js';
+
+Setup:
+- K = SETS.kitchen(E), hero = new Human({}), K.scene.add(hero.group) (hero at (0.1,0,-0.6))
+- X = SETS.xrayStage(E), xh = new Human({}), xmat = SETS.xrayMaterial(), xh.setBodyMaterial(xmat), I = SETS.insides(), xh.spine.add(I.group), X.scene.add(xh.group)
+- VS = SETS.vessel(E) (VS.update(t, camZ, co2, dark))
+- You can also add custom Three.js 3D meshes/lights/particles to K.scene or X.scene for the specific topic!
+- hero.pose({ spine:[x,y,z], head:[x,y,z], shL:[x,y,z], elL:deg, shR:[x,y,z], elR:deg, lid:num, look:[x,y] })
+- I.lungs (array of 2), I.heart, I.stomach can be scaled/pulsed!
+- NEVER call Wd(...). Use ONLY cut(i) = (i===0 ? 0 : L(i)-0.08) for shot `at` times!
+- Every shot MUST move the camera (lerp position or orbit angle) and call E.render(scene, cam, look) then blit() before any 2D pill/label/warning!"""
+    else:
+        api_guide = """Available imports & helpers in night-file:
+import * as THREE from 'three';
+import { ctx, setCtx, W, H, clamp, lerp, seg, eo, eio, eob, rr } from './core/lib.js';
+import { L, T } from './core/timing.js';
+import { camera } from './core/engine.js';
+import { Human } from './core/human.js';
+import * as SETS from './core/sets3d.js';
+import * as K from './core/kit.js';
+
+Setup:
+- SETS.houseNight(), SETS.corridor(), SETS.caseWall(photoCanvases)
+- new Human({ face: false }) with SETS.subjectMat() (glowing red) or SETS.witnessMat() (dark silhouette)
+- 2D evidence overlays after blit(): K.dateStamp(top, sub, p, x, y), K.caseFile(x, y, s, label, stampP, rot), K.redCircle(x, y, rx, ry, p), K.polaroid(x, y, s, rot, 'glow'|'house'|'dark')
+- NEVER call Wd(...). Use ONLY cut(i) = (i===0 ? 0 : L(i)-0.1) for shot `at` times!
+- Every shot MUST move the camera and call E.render(scene, cam, ...) then blit()!"""
+
+    prompt = f"""Write a complete, unique, topic-specific `src/shots.js` for the `{style}` 3D engine.
+Title: {title}
+Lines:
+{lines_desc}
+
+{api_guide}
+
+Requirements:
+1. Export `export function buildShots(E)` returning `{{ shots: S, cues: CUES }}`.
+2. Create {len(lines)} distinct, creative shots (one per line `i = 0..{len(lines)-1}`) tailored specifically to what each line is describing—vary camera angles (close-up, orbit, overhead, macro, low-angle), character poses/walks, organ animations, custom 3D props, and 2D labels/pills/case-files so every video looks completely original.
+3. NEVER use `Wd(...)` (it throws if a word isn't found). Use `cut(i)` and `lt` (local shot time) and `d` (shot duration).
+4. Return ONLY raw JavaScript code (no markdown fences, no explanation).
+"""
+    r = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}",
+        json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+        timeout=60,
+    )
+    if not r.ok:
+        return None
+    data = r.json()
+    code = (data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text") or "").strip()
+    fence = re.search(r"```(?:js|javascript)?\s*(.*?)\s*```", code, re.DOTALL)
+    if fence:
+        code = fence.group(1).strip()
+    return code if "export function buildShots" in code else None
+
+
 def _extract_keywords(lines: list[dict]) -> list[str]:
     keywords: list[str] = []
     for line in lines:
@@ -399,17 +468,30 @@ def main() -> None:
         script_path.write_text(json.dumps(script_data, indent=2), encoding="utf-8")
 
         keywords = _extract_keywords(topic["lines"])
-        if style == "deep-dive":
-            shots_code = _build_dynamic_deep_dive_shots(keywords)
-        elif style == "night-file":
-            shots_code = _build_dynamic_night_file_shots(topic["title"], keywords)
-        else:
-            shots_code = _build_dynamic_inside_out_shots(keywords)
-        (proj_dir / "src" / "shots.js").write_text(shots_code, encoding="utf-8")
+        fallback_shots = (
+            _build_dynamic_deep_dive_shots(keywords)
+            if style == "deep-dive"
+            else _build_dynamic_night_file_shots(topic["title"], keywords)
+            if style == "night-file"
+            else _build_dynamic_inside_out_shots(keywords)
+        )
+
+        shots_path = proj_dir / "src" / "shots.js"
+        custom_shots = (
+            _generate_custom_3d_shots_with_gemini(style, topic["title"], topic["lines"], gemini_key)
+            if style in {"deep-dive", "night-file"}
+            else None
+        )
+        shots_path.write_text(custom_shots or fallback_shots, encoding="utf-8")
 
         _run([str(SKILL_DIR / "scripts" / "py"), str(SKILL_DIR / "scripts" / "voice.py"), str(proj_dir)], cwd=ROOT_DIR)
         _run([str(SKILL_DIR / "scripts" / "py"), str(SKILL_DIR / "scripts" / "words.py"), str(proj_dir)], cwd=ROOT_DIR)
-        _run(["node", "tools/capture.mjs", "check"], cwd=proj_dir)
+        try:
+            _run(["node", "tools/capture.mjs", "check"], cwd=proj_dir)
+        except RuntimeError:
+            print("Custom Gemini shots.js failed check; falling back to safe 3D shots.js")
+            shots_path.write_text(fallback_shots, encoding="utf-8")
+            _run(["node", "tools/capture.mjs", "check"], cwd=proj_dir)
         _run(["node", "tools/capture.mjs", "cues"], cwd=proj_dir)
         _run([str(SKILL_DIR / "scripts" / "py"), "tools/mix.py", "."], cwd=proj_dir)
 
